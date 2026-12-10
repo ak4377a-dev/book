@@ -1,4 +1,4 @@
-name: LuminaReader v3.0 云端自动解压与编译 APK
+name: LuminaReader v3.5 云端自动解压与编译 APK
 
 on:
   push:
@@ -26,10 +26,9 @@ jobs:
             cp -r ./* build_src/ 2>/dev/null || true
           fi
 
-          # 自动定位 settings.gradle.kts 所在的项目根目录
           PROJ_DIR=$(find build_src -name "settings.gradle.kts" -printf "%h\n" | head -n 1)
           if [ -z "$PROJ_DIR" ]; then
-            echo "错误：未找到 settings.gradle.kts，请确认已上传 LuminaReader_v3.0.zip"
+            echo "错误：未找到 settings.gradle.kts，请确认已上传 LuminaReader_v3.5.zip"
             exit 1
           fi
           echo "PROJ_DIR=$PROJ_DIR" >> $GITHUB_ENV
@@ -54,12 +53,12 @@ jobs:
       - name: 6. 重命名并打包产物
         run: |
           APK_PATH=$(find "${{ env.PROJ_DIR }}/app/build/outputs/apk/debug" -name "*.apk" | head -n 1)
-          cp "$APK_PATH" ./LuminaReader-v3.0.0.apk
-          ls -lh ./LuminaReader-v3.0.0.apk
+          cp "$APK_PATH" ./LuminaReader-v3.5.0.apk
+          ls -lh ./LuminaReader-v3.5.0.apk
 
       - name: 7. 上传可下载 APK 产物
         uses: actions/upload-artifact@v4
         with:
-          name: LuminaReader-v3.0.0-APK
-          path: ./LuminaReader-v3.0.0.apk
+          name: LuminaReader-v3.5.0-APK
+          path: ./LuminaReader-v3.5.0.apk
           retention-days: 30
