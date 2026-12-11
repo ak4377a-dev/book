@@ -1,4 +1,4 @@
-name: LuminaReader v3.5 云端自动解压与编译 APK
+name: LuminaReader v5.2.0 云端自动解压、集成 Sherpa-ONNX 并编译 APK
 
 on:
   push:
@@ -13,13 +13,18 @@ jobs:
       - name: 1. 拉取仓库代码与压缩包
         uses: actions/checkout@v4
 
-      - name: 2. 云端自动识别并解压 ZIP 项目包
+      - name: 2. 云端自动识别最新 ZIP 并安全解压
         run: |
           set -e
+          rm -rf build_src
           mkdir -p build_src
-          ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+          ZIP_FILE=$(find . -maxdepth 2 -name "LuminaReader*.zip" | sort -V | tail -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | sort -V | tail -n 1)
+          fi
           if [ -n "$ZIP_FILE" ]; then
-            echo "发现压缩包: $ZIP_FILE，开始云端解压..."
+            echo "发现最新压缩包: $ZIP_FILE，校验完整性并开始云端解压..."
+            unzip -tq "$ZIP_FILE"
             unzip -oq "$ZIP_FILE" -d build_src
           else
             echo "未发现 ZIP 包，直接使用仓库源码目录..."
@@ -28,37 +33,46 @@ jobs:
 
           PROJ_DIR=$(find build_src -name "settings.gradle.kts" -printf "%h\n" | head -n 1)
           if [ -z "$PROJ_DIR" ]; then
-            echo "错误：未找到 settings.gradle.kts，请确认已上传 LuminaReader_v3.5.zip"
+            echo "错误：未找到 settings.gradle.kts，请确认已上传 LuminaReader_v5.2.zip"
             exit 1
           fi
           echo "PROJ_DIR=$PROJ_DIR" >> $GITHUB_ENV
           echo "已锁定编译根目录: $PROJ_DIR"
 
-      - name: 3. 配置 JDK 17 环境
+      - name: 3. 下载官方 Sherpa-ONNX Android AAR 离线语音推理库
+        run: |
+          set -e
+          mkdir -p "${{ env.PROJ_DIR }}/app/libs"
+          echo "正在下载 sherpa-onnx-2.0.4.aar..."
+          curl -fSL --retry 3 -o "${{ env.PROJ_DIR }}/app/libs/sherpa-onnx.aar" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar"
+          ls -lh "${{ env.PROJ_DIR }}/app/libs/sherpa-onnx.aar"
+
+      - name: 4. 配置 JDK 17 环境
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 4. 配置 Gradle 8.5 云端构建工具
+      - name: 5. 配置 Gradle 8.5 云端构建工具
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.5'
 
-      - name: 5. 云端编译 Android APK（直装版）
+      - name: 6. 使用固定签名证书编译 Android APK（永久支持覆盖安装）
         working-directory: ${{ env.PROJ_DIR }}
         run: |
           gradle assembleDebug --no-daemon --stacktrace
 
-      - name: 6. 重命名并打包产物
+      - name: 7. 重命名并打包产物
         run: |
           APK_PATH=$(find "${{ env.PROJ_DIR }}/app/build/outputs/apk/debug" -name "*.apk" | head -n 1)
-          cp "$APK_PATH" ./LuminaReader-v3.5.0.apk
-          ls -lh ./LuminaReader-v3.5.0.apk
+          cp "$APK_PATH" ./LuminaReader-v5.2.0.apk
+          ls -lh ./LuminaReader-v5.2.0.apk
 
-      - name: 7. 上传可下载 APK 产物
+      - name: 8. 上传可下载 APK 产物
         uses: actions/upload-artifact@v4
         with:
-          name: LuminaReader-v3.5.0-APK
-          path: ./LuminaReader-v3.5.0.apk
+          name: LuminaReader-v5.2.0-APK
+          path: ./LuminaReader-v5.2.0.apk
           retention-days: 30
